@@ -197,6 +197,10 @@ in
         machine.succeed("mountpoint /etc/machine-id")
         machine.succeed("test -s /etc/machine-id")
 
+      with subtest("preservation.conf exists"):
+        conf_content = machine.succeed("cat /etc/preservation.conf | tee /dev/stderr").strip()
+        t.assertNotEqual(conf_content, "")
+
       with subtest("Type, permissions and ownership after first boot completed"):
         for file in all_files:
           check_file(file)
