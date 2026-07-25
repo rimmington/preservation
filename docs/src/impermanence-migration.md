@@ -110,7 +110,7 @@ For system-wide files and directories, missing components of a preserved path th
 are created by systemd-tmpfiles with default ownership `root:root` and mode `0755`.
 
 Should such directories require different ownership or mode, the intended way to create and configure them
-is via systemd-tmpfiles directly.
+is via systemd-tmpfiles rules.
 
 **Example**
 
@@ -144,8 +144,8 @@ becomes quite convoluted.
 
 **Solution**
 
-To create or configure intermediate path components of a persisted path, systemd-tmpfiles
-may be used directly:
+To create or configure intermediate path components of a persisted path, additional
+systemd-tmpfiles rules may be added directly:
 
 ```nix
 # configure preservation of single file
@@ -154,8 +154,7 @@ preservation.preserveAt."/persistent".files = [
 ];
 
 # create and configure parents of preserved file on the volatile volume with custom permissions
-# The Preservation module also uses `settings.preservation` here.
-systemd.tmpfiles.settings.preservation = {
+preservation.regularTmpfilesRules = {
   "/foo".d = { user = "foo"; group = "bar"; mode = "0775"; };
   "/foo/bar".d = { user = "bar"; group = "bar"; mode = "0755"; };
 };

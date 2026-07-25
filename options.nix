@@ -1,4 +1,4 @@
-{ config, lib, ... }:
+{ config, lib, options, ... }:
 
 let
   inherit (import ./lib.nix { inherit lib; })
@@ -592,6 +592,40 @@ in
               };
             };
           };
+        }
+        ```
+      '';
+    };
+
+    regularTmpfilesRules = lib.mkOption {
+      type = options.systemd.tmpfiles.settings.type.nestedTypes.elemType;
+      description = ''
+        systemd-tmpfiles rules used by the regular preservation service.
+        Useful to create or configure intermediate path components of a persisted path.
+      '';
+      default = { };
+      example = lib.literalMD ''
+        ```nix
+        {
+          "/foo".d = { user = "foo"; group = "bar"; mode = "0775"; };
+          "/foo/bar".d = { user = "bar"; group = "bar"; mode = "0755"; };
+        }
+        ```
+      '';
+    };
+
+    initrdTmpfilesRules = lib.mkOption {
+      type = options.systemd.tmpfiles.settings.type.nestedTypes.elemType;
+      description = ''
+        systemd-tmpfiles rules used by the initrd preservation service.
+        Useful to create or configure intermediate path components of a persisted path.
+      '';
+      default = { };
+      example = lib.literalMD ''
+        ```nix
+        {
+          "/foo".d = { user = "foo"; group = "bar"; mode = "0775"; };
+          "/foo/bar".d = { user = "bar"; group = "bar"; mode = "0755"; };
         }
         ```
       '';

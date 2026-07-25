@@ -28,24 +28,7 @@ let
     path: types: lib.concatStrings (lib.mapAttrsToList (_type: settingsEntryToRule path) types)
   );
 
-  mkRuleFileContent =
-    paths:
-    let
-      evalPaths =
-        paths:
-        (lib.evalModules {
-          modules = [
-            {
-              options.settings = lib.mkOption {
-                inherit (options.systemd.tmpfiles.settings) type;
-                default = { };
-              };
-            }
-            { settings.preservation = lib.mkMerge (paths ++ lib.singleton (lib.mkDefault { })); }
-          ];
-        }).config.settings.preservation;
-    in
-    lib.concatStrings (pathsToRules (evalPaths paths));
+  mkRuleFileContent = settings: lib.concatStrings (pathsToRules settings);
 
   configPathSuffix = "preservation.conf";
   configPath = "/etc/${configPathSuffix}";
@@ -58,15 +41,24 @@ in
   ];
 
   config = lib.mkIf cfg.enable {
+    preservation.regularTmpfilesRules = lib.mkMerge (
+      lib.flatten (lib.mapAttrsToList mkRegularTmpfilesRules cfg.preserveAt)
+      ++ lib.singleton (lib.mkDefault { })
+    );
+
+    preservation.initrdTmpfilesRules = lib.mkMerge (
+      lib.flatten (lib.mapAttrsToList mkInitrdTmpfilesRules cfg.preserveAt)
+      ++ lib.singleton (lib.mkDefault { })
+    );
+
     boot.initrd.systemd = {
       targets.initrd-preservation = {
         description = "Initrd Preservation Mounts";
         before = [ "initrd.target" ];
         wantedBy = [ "initrd.target" ];
       };
-      contents."${configPath}".source = pkgs.writeText "preservation.conf" (
-        mkRuleFileContent (lib.flatten (lib.mapAttrsToList mkInitrdTmpfilesRules cfg.preserveAt))
-      );
+      contents."${configPath}".source =
+        pkgs.writeText "preservation.conf" (mkRuleFileContent cfg.initrdTmpfilesRules);
       mounts = lib.flatten (lib.mapAttrsToList mkInitrdMountUnits cfg.preserveAt);
       services.systemd-tmpfiles-setup-preservation = mkInitrdTmpfilesService configPath persistentStoragePaths;
     };
@@ -88,8 +80,7 @@ in
       };
     };
 
-    environment.etc."${configPathSuffix}".source = pkgs.writeText "preservation.conf" (
-      mkRuleFileContent (lib.flatten (lib.mapAttrsToList mkRegularTmpfilesRules cfg.preserveAt))
-    );
+    environment.etc."${configPathSuffix}".source =
+      pkgs.writeText "preservation.conf" (mkRuleFileContent cfg.regularTmpfilesRules);
   };
 }
