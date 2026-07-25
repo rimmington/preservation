@@ -7,7 +7,7 @@ in
   name = "preservation-basic";
 
   nodes.machine =
-    { pkgs, ... }:
+    { pkgs, lib, config, ... }:
     {
       # import the preservation module
       imports = [ ../module.nix ];
@@ -60,6 +60,9 @@ in
               directories = [
                 "unshaved_yaks"
                 "foo/bar/baz"
+                # zap is an intermediate because of default user directory behaviour
+                # zip has a non-default mode that should win
+                { directory = "zap/zip/zoop"; configureParent = true; parent.mode = "0700"; }
                 { directory = "symlinked_user_dir"; how = "symlink"; }
               ];
             };
@@ -73,6 +76,20 @@ in
 
       # to test sshd with preserved host keys
       services.openssh.enable = true;
+
+      # check that intermediate directories are to be created and will be checked
+      assertions =
+        let
+          expectedDirs = [ "/home/butz/zap" "/home/butz/zap/zip" ];
+          missing = lib.subtractLists
+            (lib.attrNames config.preservation.regularTmpfilesRules)
+            expectedDirs;
+        in [
+          {
+            assertion = missing == [];
+            message = "Parent dirs were not placed in tmpdirs config: ${toString missing}";
+          }
+        ];
 
       # test-specific configuration below
 
@@ -213,7 +230,7 @@ in
         machine.wait_for_unit("sshd.service")
 
       with subtest("Unpreserved intermediate user directories have correct permissions and ownership"):
-          for path_segment in [ "foo", "foo/bar" ]:
+          for path_segment in [ "foo", "foo/bar", "zap" ]:
             actual = machine.succeed(f"stat -c '0%a %U %G' /home/butz/{path_segment} | tee /dev/stderr").strip()
             expected = "0755 butz users"
             t.assertEqual(actual, expected, "unexpected file attributes")

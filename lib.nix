@@ -84,9 +84,13 @@ rec {
     defaults: files: prefix: directories:
     let
       partitions = builtins.partition (d: d.inInitrd) (files ++ directories);
-      toPaths = map (
-        d: if builtins.hasAttr "file" d then lib.removePrefix prefix d.file else d.directory
-      );
+      toPaths = lib.concatMap
+        (d:
+          let
+            path = if builtins.hasAttr "file" d then lib.removePrefix prefix d.file else d.directory;
+            parent = if d.configureParent then [ (lib.concatStringsSep "/" (lib.init (parts path))) ] else [];
+          in [ path ] ++ parent
+        );
       intermediateInitrdPaths = missingIntermediatePaths (toPaths partitions.right);
       intermediateRegularPaths = missingIntermediatePaths (toPaths partitions.wrong);
       initrdIntermediates = map (
@@ -207,11 +211,16 @@ rec {
         {
           # directory on persistent storage
           "${persistentDirPath}".d = {
-            inherit (dirConfig) user group mode;
+            # use mkDefault so that all other rules override
+            user = lib.mkDefault dirConfig.user;
+            group = lib.mkDefault dirConfig.group;
+            mode = lib.mkDefault dirConfig.mode;
           };
           # directory on volatile storage
           "${volatileDirPath}".d = {
-            inherit (dirConfig) user group mode;
+            user = lib.mkDefault dirConfig.user;
+            group = lib.mkDefault dirConfig.group;
+            mode = lib.mkDefault dirConfig.mode;
           };
         }
       ) intermediateDirectories;
